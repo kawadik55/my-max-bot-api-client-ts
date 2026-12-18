@@ -87,8 +87,7 @@ async function uploadRangeChunk({
       'Content-Range': `bytes ${startByte}-${endByte}/${fileSize}`,
       'Content-Type': 'application/x-binary; charset=x-user-defined',
       'X-File-Name': fileName,
-      'X-Uploading-Mode': 'parallel',
-      Connection: 'keep-alive',
+      'X-Uploading-Mode': 'parallel'
     },
     signal,
   });
