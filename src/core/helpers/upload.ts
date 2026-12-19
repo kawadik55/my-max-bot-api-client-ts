@@ -162,7 +162,7 @@ async function uploadMultipart<Res>(
     const error = await result.text();
 	  let parsed: unknown;
 	  try { parsed = JSON.parse(error); } catch { parsed = error; }
-	  throw new MaxError(result.status, parsed);
+	  throw new MaxError(result.status, parsed as ErrorResponse);
   }
 
   const response = await result.json();
