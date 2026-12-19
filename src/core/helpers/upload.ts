@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 
 import { type Api } from '../../api';
-import { MaxError, type ErrorResponse, type UploadType } from '../network/api';
+import { MaxError, type UploadType } from '../network/api';
 
 type FileSource = string | fs.ReadStream | Buffer;
 
@@ -159,10 +159,8 @@ async function uploadMultipart<Res>(
   });
 
   if (result.status >= 400) {
-    const error = await result.text();
-	  let parsed: ErrorResponse;
-	  try { parsed = JSON.parse(error); } catch { parsed = { code: 'unknown', message: error.slice(0, 500) }; }
-	  throw new MaxError(result.status, parsed);
+    const error = await result.json();
+	throw new MaxError(result.status, error);
   }
 
   const response = await result.json();
