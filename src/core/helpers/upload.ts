@@ -159,8 +159,10 @@ async function uploadMultipart<Res>(
   });
 
   if (result.status >= 400) {
-    const error = await result.json();
-	throw new MaxError(result.status, error);
+    const error = await result.text();
+	let parsed: { code: string, message: string };
+	try { parsed = JSON.parse(error); } catch { parsed = { code: 'unknown', message: error.slice(0, 500) }; }
+	throw new MaxError(result.status, parsed);
   }
 
   const response = await result.json();
