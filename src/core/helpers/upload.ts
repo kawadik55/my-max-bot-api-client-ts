@@ -148,18 +148,20 @@ async function uploadMultipart<Res>(
   { signal }: { signal?: AbortSignal } = {},
 ): Promise<Res> {
   const body = new FormData();
-  body.append('data', {
-    [Symbol.toStringTag]: 'File',
-    name: file.fileName,
-    stream: () => file.stream,
-    size: file.contentLength,
-  } as unknown as File);
+  const chunks: Buffer[] = [];
+  for await (const chunk of file.stream) chunks.push(Buffer.from(chunk));
+  body.append('data', new Blob([Buffer.concat(chunks)]), file.fileName);
 
   const result = await fetch(uploadUrl, {
     method: 'POST',
     body,
     signal,
   });
+
+  if (result.status >= 400) {
+    const error = await result.json();
+    throw new MaxError(result.status, error);
+  }
 
   const response = await result.json();
 
