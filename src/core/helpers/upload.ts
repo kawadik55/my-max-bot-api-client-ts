@@ -194,7 +194,7 @@ async function uploadMultipartRaw<Res>(
     headers: {
       'Content-Type': 'multipart/form-data; boundary=' + boundary,
       'Accept': 'application/json, */*',
-      'Content-Length': body.length,
+      'Content-Length': String(body.length),
     },
     body,
     signal,
