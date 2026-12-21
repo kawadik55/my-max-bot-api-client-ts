@@ -159,14 +159,53 @@ async function uploadMultipart<Res>(
   });
 
   if (result.status >= 400) {
-    const error = await result.text();
-	let parsed: { code: string, message: string };
-	try { parsed = JSON.parse(error); } catch { parsed = { code: 'unknown', message: error.slice(0, 500) }; }
-	throw new MaxError(result.status, parsed);
+    const error = await result.json();
+	throw new MaxError(result.status, error);
   }
 
   const response = await result.json();
 
+  return response as Res;
+}
+
+/**
+ * Загрузить файла через Multipart запрос (ручная сборка тела)
+ * Только для type='file': undici FormData шлюз MAX отвергает (406)
+ */
+async function uploadMultipartRaw<Res>(
+  { uploadUrl, file }: UploadStreamParams,
+  { signal }: { signal?: AbortSignal } = {},
+): Promise<Res> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of file.stream) chunks.push(Buffer.from(chunk));
+  const buf = Buffer.concat(chunks);
+
+  const boundary = '----LoaderBot' + Math.random().toString(36).slice(2);
+  const body = Buffer.concat([
+    Buffer.from('--' + boundary + '\r\n' +
+      'Content-Disposition: form-data; name="data"; filename="' + file.fileName + '"\r\n' +
+      'Content-Type: application/octet-stream\r\n\r\n'),
+    buf,
+    Buffer.from('\r\n--' + boundary + '--\r\n'),
+  ]);
+
+  const result = await fetch(uploadUrl, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'multipart/form-data; boundary=' + boundary,
+      'Accept': 'application/json, */*',
+      'Content-Length': body.length,
+    },
+    body,
+    signal,
+  });
+
+  if (result.status >= 400) {
+    const error = await result.json();
+    throw new MaxError(result.status, error);
+  }
+
+  const response = await result.json();
   return response as Res;
 }
 
@@ -232,6 +271,7 @@ export class Upload {
           uploadUrl,
           abortController: uploadController,
           token,
+		  raw: type === 'file',
         });
       }
 
@@ -247,14 +287,18 @@ export class Upload {
   };
 
   private uploadFromStream = async <Res>({
-    file, uploadUrl, token, abortController,
+    file, uploadUrl, token, abortController, raw,
   }: {
     file: FileStream,
     uploadUrl: string,
     abortController?: AbortController,
-    token?: string
+    token?: string,
+	raw?: boolean
   }): Promise<Res> => {
-    if (token) {
+    if (raw) {
+      return uploadMultipartRaw<Res>({ file, uploadUrl }, abortController);
+    }
+	if (token) {
       await uploadRange({ file, uploadUrl }, abortController);
 
       return {
